@@ -1,0 +1,24 @@
+# Core ML Libraries
+pandas>=2.2.0
+numpy>=1.26.0
+scikit-learn>=1.4.0
+xgboost>=2.1.0
+
+# API
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+pydantic>=2.5.0
+mangum>=0.17.0  # FastAPI to Lambda adapter
+
+# AWS
+boto3>=1.34.0
+aws-cdk-lib>=2.120.0
+constructs>=10.0.0,<11.0.0
+
+# Utilities
+python-dotenv>=1.0.0
+requests>=2.31.0
+
+# Development
+jupyter>=1.0.0
+ipython>=8.18.0

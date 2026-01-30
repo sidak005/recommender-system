@@ -1,0 +1,828 @@
+{
+ "Resources": {
+  "ModelBucketB33D855B": {
+   "Type": "AWS::S3::Bucket",
+   "Properties": {
+    "BucketName": {
+     "Fn::Join": [
+      "",
+      [
+       "movie-recommendation-models-",
+       {
+        "Ref": "AWS::AccountId"
+       }
+      ]
+     ]
+    },
+    "Tags": [
+     {
+      "Key": "aws-cdk:auto-delete-objects",
+      "Value": "true"
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/ModelBucket/Resource"
+   }
+  },
+  "ModelBucketPolicy302A379E": {
+   "Type": "AWS::S3::BucketPolicy",
+   "Properties": {
+    "Bucket": {
+     "Ref": "ModelBucketB33D855B"
+    },
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "s3:PutBucketPolicy",
+        "s3:GetBucket*",
+        "s3:List*",
+        "s3:DeleteObject*"
+       ],
+       "Effect": "Allow",
+       "Principal": {
+        "AWS": {
+         "Fn::GetAtt": [
+          "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
+          "Arn"
+         ]
+        }
+       },
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "ModelBucketB33D855B",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "ModelBucketB33D855B",
+             "Arn"
+            ]
+           },
+           "/*"
+          ]
+         ]
+        }
+       ]
+      }
+     ],
+     "Version": "2012-10-17"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/ModelBucket/Policy/Resource"
+   }
+  },
+  "ModelBucketAutoDeleteObjectsCustomResource2171F2CA": {
+   "Type": "Custom::S3AutoDeleteObjects",
+   "Properties": {
+    "ServiceToken": {
+     "Fn::GetAtt": [
+      "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F",
+      "Arn"
+     ]
+    },
+    "BucketName": {
+     "Ref": "ModelBucketB33D855B"
+    }
+   },
+   "DependsOn": [
+    "ModelBucketPolicy302A379E"
+   ],
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/ModelBucket/AutoDeleteObjectsCustomResource/Default"
+   }
+  },
+  "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ]
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Sub": "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/Custom::S3AutoDeleteObjectsCustomResourceProvider/Role"
+   }
+  },
+  "CustomS3AutoDeleteObjectsCustomResourceProviderHandler9D90184F": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": {
+      "Fn::Sub": "cdk-hnb659fds-assets-${AWS::AccountId}-us-east-1"
+     },
+     "S3Key": "faa95a81ae7d7373f3e1f242268f904eb748d8d0fdd306e8a6fe515a1905a7d6.zip"
+    },
+    "Timeout": 900,
+    "MemorySize": 128,
+    "Handler": "index.handler",
+    "Role": {
+     "Fn::GetAtt": [
+      "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092",
+      "Arn"
+     ]
+    },
+    "Runtime": "nodejs22.x",
+    "Description": {
+     "Fn::Join": [
+      "",
+      [
+       "Lambda function for auto-deleting objects in ",
+       {
+        "Ref": "ModelBucketB33D855B"
+       },
+       " S3 bucket."
+      ]
+     ]
+    }
+   },
+   "DependsOn": [
+    "CustomS3AutoDeleteObjectsCustomResourceProviderRole3B1BD092"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/Custom::S3AutoDeleteObjectsCustomResourceProvider/Handler",
+    "aws:asset:path": "asset.faa95a81ae7d7373f3e1f242268f904eb748d8d0fdd306e8a6fe515a1905a7d6",
+    "aws:asset:property": "Code"
+   }
+  },
+  "RatingsTableAE84AA8D": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "user_id",
+      "AttributeType": "N"
+     },
+     {
+      "AttributeName": "movie_id",
+      "AttributeType": "N"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "user_id",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "movie_id",
+      "KeyType": "RANGE"
+     }
+    ],
+    "TableName": "movie-ratings"
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RatingsTable/Resource"
+   }
+  },
+  "RecommendationAPIServiceRole6546B572": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPI/ServiceRole/Resource"
+   }
+  },
+  "RecommendationAPIServiceRoleDefaultPolicyDDA9A0AC": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "s3:GetObject*",
+        "s3:GetBucket*",
+        "s3:List*"
+       ],
+       "Effect": "Allow",
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "ModelBucketB33D855B",
+          "Arn"
+         ]
+        },
+        {
+         "Fn::Join": [
+          "",
+          [
+           {
+            "Fn::GetAtt": [
+             "ModelBucketB33D855B",
+             "Arn"
+            ]
+           },
+           "/*"
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "RatingsTableAE84AA8D",
+         "Arn"
+        ]
+       }
+      },
+      {
+       "Action": [
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator"
+       ],
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::GetAtt": [
+         "RatingsTableAE84AA8D",
+         "Arn"
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "RecommendationAPIServiceRoleDefaultPolicyDDA9A0AC",
+    "Roles": [
+     {
+      "Ref": "RecommendationAPIServiceRole6546B572"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPI/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "RecommendationAPID52794A7": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Architectures": [
+     "x86_64"
+    ],
+    "Code": {
+     "ImageUri": {
+      "Fn::Sub": "${AWS::AccountId}.dkr.ecr.us-east-1.${AWS::URLSuffix}/cdk-hnb659fds-container-assets-${AWS::AccountId}-us-east-1:246c65c4c4c659f083a23782ddfec261c95311fe03cb0da5c8c8111d64ff9152"
+     }
+    },
+    "Environment": {
+     "Variables": {
+      "MODEL_S3_BUCKET": {
+       "Ref": "ModelBucketB33D855B"
+      },
+      "MODEL_PATH": "/tmp/xgboost_model.pkl",
+      "RATINGS_TABLE": {
+       "Ref": "RatingsTableAE84AA8D"
+      },
+      "DATA_DIR": "/tmp/data"
+     }
+    },
+    "ImageConfig": {
+     "Command": [
+      "handler.handler"
+     ]
+    },
+    "MemorySize": 3008,
+    "PackageType": "Image",
+    "Role": {
+     "Fn::GetAtt": [
+      "RecommendationAPIServiceRole6546B572",
+      "Arn"
+     ]
+    },
+    "Timeout": 60
+   },
+   "DependsOn": [
+    "RecommendationAPIServiceRoleDefaultPolicyDDA9A0AC",
+    "RecommendationAPIServiceRole6546B572"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPI/Resource",
+    "aws:asset:path": "asset.246c65c4c4c659f083a23782ddfec261c95311fe03cb0da5c8c8111d64ff9152",
+    "aws:asset:dockerfile-path": "Dockerfile",
+    "aws:asset:property": "Code.ImageUri"
+   }
+  },
+  "RecommendationAPIEndpoint5AAD7738": {
+   "Type": "AWS::ApiGateway::RestApi",
+   "Properties": {
+    "Description": "API for movie recommendations using XGBoost",
+    "Name": "MovieRecommendationAPI"
+   },
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPIEndpoint/Resource"
+   }
+  },
+  "RecommendationAPIEndpointCloudWatchRole6D29EB89": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "apigateway.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs"
+       ]
+      ]
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPIEndpoint/CloudWatchRole/Resource"
+   }
+  },
+  "RecommendationAPIEndpointAccount5AAEBB37": {
+   "Type": "AWS::ApiGateway::Account",
+   "Properties": {
+    "CloudWatchRoleArn": {
+     "Fn::GetAtt": [
+      "RecommendationAPIEndpointCloudWatchRole6D29EB89",
+      "Arn"
+     ]
+    }
+   },
+   "DependsOn": [
+    "RecommendationAPIEndpoint5AAD7738"
+   ],
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPIEndpoint/Account"
+   }
+  },
+  "RecommendationAPIEndpointDeploymentDBD112D4f7a9c7f11b550a58ebf370d296be1e4c": {
+   "Type": "AWS::ApiGateway::Deployment",
+   "Properties": {
+    "Description": "API for movie recommendations using XGBoost",
+    "RestApiId": {
+     "Ref": "RecommendationAPIEndpoint5AAD7738"
+    }
+   },
+   "DependsOn": [
+    "RecommendationAPIEndpointproxyANY910F8996",
+    "RecommendationAPIEndpointproxy4AA58736",
+    "RecommendationAPIEndpointANYEA00DC7E"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPIEndpoint/Deployment/Resource",
+    "aws:cdk:do-not-refactor": true
+   }
+  },
+  "RecommendationAPIEndpointDeploymentStageprodC6AC19A8": {
+   "Type": "AWS::ApiGateway::Stage",
+   "Properties": {
+    "DeploymentId": {
+     "Ref": "RecommendationAPIEndpointDeploymentDBD112D4f7a9c7f11b550a58ebf370d296be1e4c"
+    },
+    "MethodSettings": [
+     {
+      "CachingEnabled": false,
+      "DataTraceEnabled": false,
+      "HttpMethod": "*",
+      "ResourcePath": "/*"
+     }
+    ],
+    "RestApiId": {
+     "Ref": "RecommendationAPIEndpoint5AAD7738"
+    },
+    "StageName": "prod"
+   },
+   "DependsOn": [
+    "RecommendationAPIEndpointAccount5AAEBB37"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPIEndpoint/DeploymentStage.prod/Resource"
+   }
+  },
+  "RecommendationAPIEndpointproxy4AA58736": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Fn::GetAtt": [
+      "RecommendationAPIEndpoint5AAD7738",
+      "RootResourceId"
+     ]
+    },
+    "PathPart": "{proxy+}",
+    "RestApiId": {
+     "Ref": "RecommendationAPIEndpoint5AAD7738"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPIEndpoint/Default/{proxy+}/Resource"
+   }
+  },
+  "RecommendationAPIEndpointproxyANYApiPermissionMovieRecommendationStackRecommendationAPIEndpoint1306ADA0ANYproxy4D1EB9EC": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "RecommendationAPID52794A7",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:us-east-1:",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RecommendationAPIEndpoint5AAD7738"
+       },
+       "/",
+       {
+        "Ref": "RecommendationAPIEndpointDeploymentStageprodC6AC19A8"
+       },
+       "/*/*"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPIEndpoint/Default/{proxy+}/ANY/ApiPermission.MovieRecommendationStackRecommendationAPIEndpoint1306ADA0.ANY..{proxy+}"
+   }
+  },
+  "RecommendationAPIEndpointproxyANYApiPermissionTestMovieRecommendationStackRecommendationAPIEndpoint1306ADA0ANYproxy8126D93D": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "RecommendationAPID52794A7",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:us-east-1:",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RecommendationAPIEndpoint5AAD7738"
+       },
+       "/test-invoke-stage/*/*"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPIEndpoint/Default/{proxy+}/ANY/ApiPermission.Test.MovieRecommendationStackRecommendationAPIEndpoint1306ADA0.ANY..{proxy+}"
+   }
+  },
+  "RecommendationAPIEndpointproxyANY910F8996": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "ANY",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "RecommendationAPID52794A7",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "RecommendationAPIEndpointproxy4AA58736"
+    },
+    "RestApiId": {
+     "Ref": "RecommendationAPIEndpoint5AAD7738"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPIEndpoint/Default/{proxy+}/ANY/Resource"
+   }
+  },
+  "RecommendationAPIEndpointANYApiPermissionMovieRecommendationStackRecommendationAPIEndpoint1306ADA0ANY8E3F08EF": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "RecommendationAPID52794A7",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:us-east-1:",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RecommendationAPIEndpoint5AAD7738"
+       },
+       "/",
+       {
+        "Ref": "RecommendationAPIEndpointDeploymentStageprodC6AC19A8"
+       },
+       "/*/"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPIEndpoint/Default/ANY/ApiPermission.MovieRecommendationStackRecommendationAPIEndpoint1306ADA0.ANY.."
+   }
+  },
+  "RecommendationAPIEndpointANYApiPermissionTestMovieRecommendationStackRecommendationAPIEndpoint1306ADA0ANY2346FDF4": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "RecommendationAPID52794A7",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:us-east-1:",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "RecommendationAPIEndpoint5AAD7738"
+       },
+       "/test-invoke-stage/*/"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPIEndpoint/Default/ANY/ApiPermission.Test.MovieRecommendationStackRecommendationAPIEndpoint1306ADA0.ANY.."
+   }
+  },
+  "RecommendationAPIEndpointANYEA00DC7E": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "NONE",
+    "HttpMethod": "ANY",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:us-east-1:lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "RecommendationAPID52794A7",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Fn::GetAtt": [
+      "RecommendationAPIEndpoint5AAD7738",
+      "RootResourceId"
+     ]
+    },
+    "RestApiId": {
+     "Ref": "RecommendationAPIEndpoint5AAD7738"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/RecommendationAPIEndpoint/Default/ANY/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/22Q3U7DMAyFn2X3WYBNcL8fISGBqDruJzc1XWgTV4nDiKq+O2qyaUXiyp+PHR87K7laP8n7BZz9UtXtstOVHA4MqhVw9sfBr+WwDapFFrtPe6EcCuq0ijc556OoowVDdSWHD6g6nBoSjKIDU9Ughz2pFt2LgQafg1WsyU5dcy7QGe29JjsKDUYOJeVRKd6sr6ao3BG8R/ZyNn0zKVNNltiT10wubsGjgF43wHiGKIfXtFWJnje9ThY33ChFwbLYY99RNGjTN8yyA0OT9spQoqfgFCaTwtFPvCqXwZnfkE9UT1KmcRS74JnMv91/S4Wjb12jSxbpwMla20bMH78H7gOPooh8Inu3lg8r+bj48lovXbCsDcoyx1+oYpECAgIAAA=="
+   },
+   "Metadata": {
+    "aws:cdk:path": "MovieRecommendationStack/CDKMetadata/Default"
+   }
+  }
+ },
+ "Outputs": {
+  "RecommendationAPIEndpoint70016E75": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "https://",
+      {
+       "Ref": "RecommendationAPIEndpoint5AAD7738"
+      },
+      ".execute-api.us-east-1.",
+      {
+       "Ref": "AWS::URLSuffix"
+      },
+      "/",
+      {
+       "Ref": "RecommendationAPIEndpointDeploymentStageprodC6AC19A8"
+      },
+      "/"
+     ]
+    ]
+   }
+  },
+  "ApiUrl": {
+   "Description": "API Gateway endpoint URL",
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "https://",
+      {
+       "Ref": "RecommendationAPIEndpoint5AAD7738"
+      },
+      ".execute-api.us-east-1.",
+      {
+       "Ref": "AWS::URLSuffix"
+      },
+      "/",
+      {
+       "Ref": "RecommendationAPIEndpointDeploymentStageprodC6AC19A8"
+      },
+      "/"
+     ]
+    ]
+   }
+  },
+  "ModelBucketName": {
+   "Description": "S3 bucket for storing models",
+   "Value": {
+    "Ref": "ModelBucketB33D855B"
+   }
+  }
+ },
+ "Parameters": {
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

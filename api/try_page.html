@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Movie recommender – try it</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; max-width: 560px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    p { color: #555; margin-bottom: 1rem; }
+    label { display: block; margin-bottom: 0.25rem; font-weight: 500; }
+    input[type="text"] { width: 100%; padding: 0.5rem; font-size: 1rem; margin-bottom: 0.75rem; }
+    input[type="number"] { width: 80px; padding: 0.5rem; font-size: 1rem; margin-bottom: 1rem; }
+    button { padding: 0.5rem 1rem; font-size: 1rem; cursor: pointer; background: #2563eb; color: white; border: none; border-radius: 6px; }
+    button:hover { background: #1d4ed8; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    #results { margin-top: 1.5rem; }
+    #results h2 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+    #results .movie { padding: 0.5rem 0; border-bottom: 1px solid #eee; }
+    #results .movie:last-child { border-bottom: none; }
+    #results .error { color: #b91c1c; }
+    #results .loading { color: #64748b; }
+  </style>
+</head>
+<body>
+  <h1>Movie recommender</h1>
+  <p>Enter a movie name and get similar movies recommended (by genre and year).</p>
+  <p style="font-size: 0.9rem; color: #64748b;">Dataset: MovieLens 25M — movies from 1995 to 2019 (e.g. Avengers, Inception, Titanic).</p>
+  <form id="form">
+    <label for="movie">Movie name</label>
+    <input type="text" id="movie" name="movie" placeholder="e.g. Avengers, Star Wars, Inception" required>
+    <label for="top_k">Number of similar movies</label>
+    <input type="number" id="top_k" name="top_k" value="5" min="1" max="20">
+    <br>
+    <button type="submit" id="btn">Get similar movies</button>
+  </form>
+  <div id="results"></div>
+  <script>
+    document.getElementById("form").onsubmit = async function(e) {
+      e.preventDefault();
+      var movie = document.getElementById("movie").value.trim();
+      var topK = document.getElementById("top_k").value || 5;
+      var results = document.getElementById("results");
+      var btn = document.getElementById("btn");
+      if (!movie) return;
+      results.innerHTML = "<p class=\"loading\">Loading…</p>";
+      btn.disabled = true;
+      try {
+        var url = "similar?movie=" + encodeURIComponent(movie) + "&top_k=" + encodeURIComponent(topK);
+        var r = await fetch(url);
+        var data = await r.json();
+        btn.disabled = false;
+        if (!r.ok) {
+          results.innerHTML = "<p class=\"error\">" + (data.detail || r.status) + "</p>";
+          return;
+        }
+        var html = "<h2>Movies similar to \"" + (data.query_movie || movie) + "\"</h2>";
+        (data.similar_movies || []).forEach(function(m) {
+          html += "<div class=\"movie\"><strong>" + (m.title || "?") + "</strong>";
+          if (m.year) html += " (" + m.year + ")";
+          html += " — similarity " + (m.similarity_score != null ? m.similarity_score : "") + "</div>";
+        });
+        results.innerHTML = html;
+      } catch (err) {
+        btn.disabled = false;
+        results.innerHTML = "<p class=\"error\">Request failed: " + err.message + "</p>";
+      }
+    };
+  </script>
+</body>
+</html>

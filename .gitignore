@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+
+# Models and Data
+models/
+data/
+*.pkl
+*.joblib
+*.h5
+*.pt
+*.pth
+
+# Jupyter
+.ipynb_checkpoints
+*.ipynb
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# AWS
+.aws-sam/
+cdk.out/
+*.zip
+lambda_bundle/
+lambda_layer/
+infrastructure/docker_context/api/
+infrastructure/docker_context/src/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

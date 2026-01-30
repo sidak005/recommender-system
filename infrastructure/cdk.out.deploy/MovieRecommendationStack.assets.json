@@ -1,0 +1,52 @@
+{
+  "version": "48.0.0",
+  "files": {
+    "faa95a81ae7d7373f3e1f242268f904eb748d8d0fdd306e8a6fe515a1905a7d6": {
+      "displayName": "MovieRecommendationStack/Custom::S3AutoDeleteObjectsCustomResourceProvider Code",
+      "source": {
+        "path": "asset.faa95a81ae7d7373f3e1f242268f904eb748d8d0fdd306e8a6fe515a1905a7d6",
+        "packaging": "zip"
+      },
+      "destinations": {
+        "current_account-us-east-1-e650c2de": {
+          "bucketName": "cdk-hnb659fds-assets-${AWS::AccountId}-us-east-1",
+          "objectKey": "faa95a81ae7d7373f3e1f242268f904eb748d8d0fdd306e8a6fe515a1905a7d6.zip",
+          "region": "us-east-1",
+          "assumeRoleArn": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-hnb659fds-file-publishing-role-${AWS::AccountId}-us-east-1"
+        }
+      }
+    },
+    "5740f2ce6c5975f71f61d6d350f197535f490138d89a6f8849534451a4e1722a": {
+      "displayName": "MovieRecommendationStack Template",
+      "source": {
+        "path": "MovieRecommendationStack.template.json",
+        "packaging": "file"
+      },
+      "destinations": {
+        "current_account-us-east-1-76a08567": {
+          "bucketName": "cdk-hnb659fds-assets-${AWS::AccountId}-us-east-1",
+          "objectKey": "5740f2ce6c5975f71f61d6d350f197535f490138d89a6f8849534451a4e1722a.json",
+          "region": "us-east-1",
+          "assumeRoleArn": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-hnb659fds-file-publishing-role-${AWS::AccountId}-us-east-1"
+        }
+      }
+    }
+  },
+  "dockerImages": {
+    "246c65c4c4c659f083a23782ddfec261c95311fe03cb0da5c8c8111d64ff9152": {
+      "displayName": "RecommendationAPI/AssetImage",
+      "source": {
+        "directory": "asset.246c65c4c4c659f083a23782ddfec261c95311fe03cb0da5c8c8111d64ff9152",
+        "platform": "linux/amd64"
+      },
+      "destinations": {
+        "current_account-us-east-1-a3e946aa": {
+          "repositoryName": "cdk-hnb659fds-container-assets-${AWS::AccountId}-us-east-1",
+          "imageTag": "246c65c4c4c659f083a23782ddfec261c95311fe03cb0da5c8c8111d64ff9152",
+          "region": "us-east-1",
+          "assumeRoleArn": "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/cdk-hnb659fds-image-publishing-role-${AWS::AccountId}-us-east-1"
+        }
+      }
+    }
+  }
+}

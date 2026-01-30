@@ -1,0 +1,27 @@
+{
+  "resource": "/",
+  "path": "/prod/",
+  "httpMethod": "GET",
+  "headers": {
+    "Accept": "*/*",
+    "Host": "oh2ib0e2jl.execute-api.us-east-1.amazonaws.com"
+  },
+  "multiValueHeaders": {},
+  "queryStringParameters": null,
+  "multiValueQueryStringParameters": null,
+  "pathParameters": null,
+  "stageVariables": null,
+  "requestContext": {
+    "accountId": "940603400618",
+    "apiId": "oh2ib0e2jl",
+    "httpMethod": "GET",
+    "path": "/prod/",
+    "stage": "prod",
+    "requestId": "test-request-id",
+    "identity": {
+      "sourceIp": "127.0.0.1"
+    }
+  },
+  "body": null,
+  "isBase64Encoded": false
+}
