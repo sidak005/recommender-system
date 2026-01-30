@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copy api and src into docker_context so CDK doesn't copy entire repo (avoids ENAMETOOLONG)
+
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DC="$ROOT/infrastructure/docker_context"
@@ -8,7 +8,7 @@ mkdir -p "$DC/api" "$DC/src"
 cp "$ROOT/api/main.py" "$ROOT/api/models.py" "$ROOT/api/__init__.py" "$ROOT/api/requirements.txt" "$ROOT/api/handler.py" "$ROOT/api/try_page.html" "$DC/api/"
 cp "$ROOT/src/"*.py "$DC/src/"
 cp "$ROOT/src/__init__.py" "$DC/src/" 2>/dev/null || true
-# Ensure Dockerfile exists (copy from repo)
+# Ensure Dockerfile exists
 if [ -f "$ROOT/Dockerfile.lambda" ]; then
   cp "$ROOT/Dockerfile.lambda" "$DC/Dockerfile"
 elif [ -f "$ROOT/infrastructure/docker_context/Dockerfile" ]; then

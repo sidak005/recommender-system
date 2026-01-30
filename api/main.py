@@ -6,7 +6,6 @@ from datetime import datetime
 from typing import Annotated
 
 import numpy as np
-
 from pydantic import BeforeValidator
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,6 +13,7 @@ from fastapi.responses import JSONResponse, HTMLResponse
 from fastapi.openapi.docs import get_swagger_ui_html
 import boto3
 
+# Path setup so we find api/ and src/ when running from Lambda task root
 _task_root = os.path.dirname(os.path.abspath(__file__))
 if _task_root not in sys.path:
     sys.path.insert(0, _task_root)
@@ -31,22 +31,14 @@ from api.models import (
     RatingResponse,
 )
 
-app = FastAPI(
-    title="Movie Recommendation API",
-    version="1.0.0",
-    docs_url=None,  # we serve custom /docs below so Swagger fetches /prod/openapi.json
-)
+# -----------------------------------------------------------------------------
+# App setup: FastAPI, exception handler, CORS
+# -----------------------------------------------------------------------------
+
+app = FastAPI(title="Movie Recommendation API", version="1.0.0", docs_url=None)
 
 
-@app.get("/docs", include_in_schema=False)
-async def swagger_ui_html() -> HTMLResponse:
-    """Serve Swagger UI; fetch schema from /prod/openapi.json so it works behind API Gateway stage."""
-    return get_swagger_ui_html(
-        openapi_url="/prod/openapi.json",
-        title=f"{app.title} - Swagger UI",
-    )
-
-
+# Catch-all: log traceback and return 500 so we don't leak internals
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     tb = traceback.format_exc()
@@ -62,6 +54,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Globals: only init S3/DynamoDB in Lambda
+
 _in_lambda = bool(os.getenv("MODEL_S3_BUCKET") or os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
 s3_client = boto3.client("s3") if _in_lambda else None
 dynamodb_client = boto3.resource("dynamodb") if _in_lambda else None
@@ -74,6 +68,9 @@ user_features = None
 movie_features = None
 
 
+# Data loading
+
+# Load XGBoost model and MovieLens data
 def load_data_and_model():
     global model, ratings_df, movies_df, users_df, user_features, movie_features
     from src.model_utils import load_model
@@ -99,14 +96,13 @@ def load_data_and_model():
         if s3_client and os.getenv("MODEL_S3_BUCKET") and data_dir == "/tmp/data":
             os.makedirs(data_dir, exist_ok=True)
             bucket = os.getenv("MODEL_S3_BUCKET")
-            # 25M: movies.csv + ratings_sample.csv; 100K: u.data, u.item, u.user
             for f in ("movies.csv", "ratings_sample.csv", "u.data", "u.item", "u.user"):
                 local = os.path.join(data_dir, f)
                 if not os.path.isfile(local):
                     try:
                         s3_client.download_file(bucket, f"data/{f}", local)
                     except Exception:
-                        pass  # skip if not in S3 (e.g. still on 100K)
+                        pass
         ratings_df, movies_df, users_df = load_movielens_data(data_dir)
         user_features = engineer_user_features(ratings_df, users_df)
         movie_features = engineer_movie_features(ratings_df, movies_df)
@@ -121,42 +117,10 @@ async def startup_event():
         print(f"Warning: Could not load model/data: {e}")
 
 
-@app.get("/")
-async def root():
-    return {
-        "message": "Movie recommender: enter a movie name and get similar movies recommended.",
-        "status": "healthy",
-        "how_to_use": "Open /try in your browser — type a movie name, click the button, get similar movies.",
-        "endpoints": {
-            "try_it_page": "GET /try  ← enter a movie name here",
-            "similar_movies": "GET /similar?movie=<movie name>&top_k=5",
-            "recommend_for_user": "GET /recommend/{user_id}?top_k=10",
-            "rate": "POST /rate",
-            "docs": "/docs",
-        },
-    }
+# Helpers
 
-
-@app.get("/health")
-async def health():
-    return {"status": "healthy"}
-
-
-def _load_try_page_html() -> str:
-    """Load the try-it HTML page from api/try_page.html (same dir as this module)."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "try_page.html")
-    with open(path, "r", encoding="utf-8") as f:
-        return f.read()
-
-
-@app.get("/try", response_class=HTMLResponse)
-async def try_page():
-    """Simple page where a user can enter a movie name and get similar movies."""
-    return HTMLResponse(_load_try_page_html())
-
-
+# Raise 503 if model/data not in S3 or load failed
 def _ensure_data_loaded():
-    """Load model and data from S3 if not already loaded."""
     global model, ratings_df, movies_df, user_features, movie_features
     if model is None:
         try:
@@ -176,8 +140,8 @@ def _ensure_data_loaded():
         )
 
 
+# Parse top_k from query
 def _parse_top_k(v: object) -> int:
-    """Accept int or string; if string, take leading digits (e.g. '5' or '5https://...' -> 5)."""
     if isinstance(v, int):
         return max(1, min(100, v))
     if isinstance(v, str):
@@ -187,21 +151,64 @@ def _parse_top_k(v: object) -> int:
     raise ValueError("top_k must be an integer (e.g. 5 or 10)")
 
 
-TopK = Annotated[int, BeforeValidator(_parse_top_k)]  # e.g. "5" or "5https://..." -> 5
+TopK = Annotated[int, BeforeValidator(_parse_top_k)]
 
 
+# Read try_page.html
+def _load_try_page_html() -> str:
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "try_page.html")
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
+
+
+# GET routes
+
+# Swagger UI
+@app.get("/docs", include_in_schema=False)
+async def swagger_ui_html() -> HTMLResponse:
+    return get_swagger_ui_html(
+        openapi_url="/prod/openapi.json",
+        title=f"{app.title} - Swagger UI",
+    )
+
+# Landing: message, status, and list of endpoints
+@app.get("/")
+async def root():
+    return {
+        "message": "Movie recommender: enter a movie name and get similar movies recommended.",
+        "status": "healthy",
+        "how_to_use": "Open /try in your browser — type a movie name, click the button, get similar movies.",
+        "endpoints": {
+            "try_it_page": "GET /try  ← enter a movie name here",
+            "similar_movies": "GET /similar?movie=<movie name>&top_k=5",
+            "recommend_for_user": "GET /recommend/{user_id}?top_k=10",
+            "rate": "POST /rate",
+            "docs": "/docs",
+        },
+    }
+
+
+# Health check (status only)
+@app.get("/health")
+async def health():
+    return {"status": "healthy"}
+
+
+# Try-it page: form to enter movie name and get similar movies (HTML)
+@app.get("/try", response_class=HTMLResponse)
+async def try_page():
+    return HTMLResponse(_load_try_page_html())
+
+
+# Similar movies: given a movie name or ID, return top_k similar by genre + year
 @app.get("/similar", response_model=SimilarMoviesResponse)
 async def get_similar_movies(movie: str, top_k: TopK = 5):
-    """
-    **Main recommender flow:** Enter a movie name (or ID), get similar movies recommended.
-    Example: GET /similar?movie=Star Wars&top_k=5
-    """
     _ensure_data_loaded()
     global movies_df, movie_features
     movie = movie.strip()
     if not movie:
         raise HTTPException(status_code=400, detail="Provide a movie name or ID, e.g. ?movie=Star Wars")
-    # Resolve movie to movie_id
+
     query_movie_id = None
     query_title = None
     if movie.isdigit():
@@ -212,7 +219,6 @@ async def get_similar_movies(movie: str, top_k: TopK = 5):
         query_movie_id = mid
         query_title = str(row.iloc[0]["title"]).strip()
     else:
-        # Search by title (case-insensitive substring)
         title_lower = movie.lower()
         matches = movies_df[
             movies_df["title"].astype(str).str.lower().str.contains(title_lower, na=False)
@@ -226,14 +232,13 @@ async def get_similar_movies(movie: str, top_k: TopK = 5):
                 ),
             )
         if len(matches) > 1:
-            # Prefer exact match, else first match
             exact = matches[matches["title"].astype(str).str.lower() == title_lower]
             row = exact.iloc[0] if not exact.empty else matches.iloc[0]
         else:
             row = matches.iloc[0]
         query_movie_id = int(row["movie_id"])
         query_title = str(row["title"]).strip()
-    # Get query movie's genre vector and year
+
     q = movie_features[movie_features["movie_id"] == query_movie_id]
     if q.empty:
         raise HTTPException(status_code=404, detail=f"Movie {query_title} not in feature set.")
@@ -241,7 +246,7 @@ async def get_similar_movies(movie: str, top_k: TopK = 5):
     genre_cols = [c for c in movie_features.columns if c.startswith("genre_")]
     q_genre = q_row[genre_cols].values.astype(float)
     q_year = float(q_row["movie_year"])
-    # Score all other movies by genre overlap + year similarity
+
     year_range = max(
         movie_features["movie_year"].max() - movie_features["movie_year"].min(), 1
     )
@@ -260,7 +265,7 @@ async def get_similar_movies(movie: str, top_k: TopK = 5):
         scores.append((mid, score))
     scores.sort(key=lambda x: x[1], reverse=True)
     top = scores[:top_k]
-    # Build response with titles
+
     similar_items = []
     for mid, score in top:
         row = movies_df[movies_df["movie_id"] == mid]
@@ -288,9 +293,9 @@ async def get_similar_movies(movie: str, top_k: TopK = 5):
     )
 
 
+# Personalized recommendations: top_k movies for user_id by predicted rating (XGBoost)
 @app.get("/recommend/{user_id}", response_model=RecommendationResponse)
 async def get_recommendations(user_id: int, top_k: TopK = 10):
-    """Get personalized movie recommendations for a user (by user ID)."""
     _ensure_data_loaded()
     global ratings_df, movies_df, user_features, movie_features
     if user_id not in user_features["user_id"].values:
@@ -327,7 +332,7 @@ async def get_recommendations(user_id: int, top_k: TopK = 10):
         predictions.append({"movie_id": int(movie_id), "predicted_rating": float(pred)})
     predictions.sort(key=lambda x: x["predicted_rating"], reverse=True)
     top_recs_raw = predictions[:top_k]
-    # Enrich with movie title and year so the response is clear (movie recommender)
+
     top_recs = []
     for rec in top_recs_raw:
         mid = rec["movie_id"]
@@ -357,6 +362,9 @@ async def get_recommendations(user_id: int, top_k: TopK = 10):
     )
 
 
+# POST routes
+
+# Submit a rating
 @app.post("/rate", response_model=RatingResponse)
 async def submit_rating(rating: RatingRequest):
     if dynamodb_client and os.getenv("RATINGS_TABLE"):
@@ -373,7 +381,6 @@ async def submit_rating(rating: RatingRequest):
         success=True,
         message=f"Rating {rating.rating} submitted for movie {rating.movie_id} by user {rating.user_id}",
     )
-
 
 if __name__ == "__main__":
     import uvicorn
